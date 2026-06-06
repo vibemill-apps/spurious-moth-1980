@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Roomie Grocery List</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: #f8f9fa;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+        .container {
+            max-width: 700px;
+        }
+        .card {
+            border-radius: 16px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            border: none;
+            margin-bottom: 1rem;
+        }
+        .card-header {
+            background: white;
+            border-bottom: 1px solid #eee;
+            font-weight: 600;
+            border-radius: 16px 16px 0 0 !important;
+        }
+        .item-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .item-row:last-child {
+            border-bottom: none;
+        }
+        .item-name {
+            flex: 1;
+            margin: 0 1rem;
+        }
+        .item-meta {
+            font-size: 0.85rem;
+            color: #6c757d;
+        }
+        .purchased .item-name {
+            text-decoration: line-through;
+            color: #28a745;
+        }
+        .btn-sm {
+            font-size: 0.75rem;
+        }
+        .badge-roommate {
+            background: #e9ecef;
+            color: #495057;
+            font-weight: 500;
+            padding: 0.2rem 0.6rem;
+            border-radius: 12px;
+            font-size: 0.75rem;
+        }
+        .total-badge {
+            background: #007bff;
+            color: white;
+            font-size: 1.2rem;
+            padding: 0.5rem 1rem;
+            border-radius: 30px;
+        }
+        .form-control, .form-select {
+            border-radius: 12px;
+        }
+        .btn-primary {
+            border-radius: 30px;
+        }
+        .btn-outline-danger {
+            border-radius: 30px;
+        }
+        .btn-success {
+            border-radius: 30px;
+        }
+        h1 {
+            font-weight: 700;
+            font-size: 1.8rem;
+        }
+        .subtitle {
+            color: #6c757d;
+            font-size: 0.9rem;
+        }
+        .emoji-big {
+            font-size: 2rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container py-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h1>🛒 Roomie Grocery</h1>
+                <div class="subtitle">Shared shopping list for the household</div>
+            </div>
+            <div class="text-end">
+                <span class="total-badge">${{ total }}</span>
+                <div class="subtitle mt-1">estimated total</div>
+            </div>
+        </div>
+
+        <!-- Add item form -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <form action="/add" method="POST">
+                    <div class="row g-2">
+                        <div class="col-md-5">
+                            <input type="text" class="form-control" name="name" placeholder="Item name (e.g. milk)" required>
+                        </div>
+                        <div class="col-md-3">
+                            <select class="form-select" name="added_by" required>
+                                <option value="" disabled selected>Who's adding?</option>
+                                {% for r in roommates %}
+                                <option value="{{ r }}">{{ r }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <input type="number" step="0.01" class="form-control" name="price" placeholder="$">
+                        </div>
+                        <div class="col-md-2">
+                            <button type="submit" class="btn btn-primary w-100">+ Add</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Item list -->
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Shopping List</span>
+                <form action="/reset" method="POST" style="display:inline;">
+                    <button type="submit" class="btn btn-outline-danger btn-sm">🗑️ Clear all</button>
+                </form>
+            </div>
+            <div class="card-body p-0">
+                {% if items|length == 0 %}
+                <div class="text-center py-5 text-muted">
+                    <div class="emoji-big">🛍️</div>
+                    <p>No items yet. Add something!</p>
+                </div>
+                {% else %}
+                {% for item in items %}
+                <div class="item-row {% if item.purchased %}purchased{% endif %}">
+                    <div>
+                        <span class="badge-roommate">{{ item.added_by }}</span>
+                    </div>
+                    <div class="item-name">
+                        <strong>{{ item.name }}</strong>
+                        {% if item.price %}
+                        <span class="item-meta">${{ "%.2f"|format(item.price) }}</span>
+                        {% endif %}
+                        <div class="item-meta">
+                            {{ item.created_at }}
+                            {% if item.purchased and item.purchased_by %}
+                            · ✅ bought by {{ item.purchased_by }}
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="d-flex gap-1">
+                        {% if not item.purchased %}
+                        <form action="/purchase/{{ item.id }}" method="POST" style="display:inline;">
+                            <select name="purchaser" class="form-select form-select-sm" style="width:auto;display:inline-block;" required>
+                                <option value="" disabled selected>Who bought?</option>
+                                {% for r in roommates %}
+                                <option value="{{ r }}">{{ r }}</option>
+                                {% endfor %}
+                            </select>
+                            <button type="submit" class="btn btn-success btn-sm">✔️ Buy</button>
+                        </form>
+                        {% endif %}
+                        <form action="/delete/{{ item.id }}" method="POST" style="display:inline;">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">✕</button>
+                        </form>
+                    </div>
+                </div>
+                {% endfor %}
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="text-center mt-4 text-muted" style="font-size:0.8rem;">
+            <p>Real-time? Refresh the page. We're vibing.</p>
+        </div>
+    </div>
+</body>
+</html>
+<!-- tweak -->
